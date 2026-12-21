@@ -107,10 +107,16 @@
     ctx.restore();
   }
 
-  function drawHeart(cx,cy,scale,time,alpha,showCenter){
+  function drawHeart(cx,cy,scale,time,alpha,showCenter,heartReveal){
     // Each row is made of crisp text, clipped to the mathematical heart silhouette.
     ctx.save();
+    // Reveal the heart from top to bottom, as if the falling phrase is
+    // turning into the multilingual text that makes up the heart.
     heartPath(cx,cy,scale);ctx.clip();
+    const revealTop=cy-scale*.9;
+    ctx.beginPath();
+    ctx.rect(cx-scale*1.2,revealTop,scale*2.4,scale*1.8*heartReveal);
+    ctx.clip();
     const rowGap=Math.max(10,scale*.064);
     const fontSize=Math.max(8,Math.min(13,scale*.058));
     ctx.font=`600 ${fontSize}px Georgia, serif`;
@@ -135,7 +141,8 @@
 
     // A subtle illuminated heart outline.
     ctx.save();heartPath(cx,cy,scale);
-    ctx.lineWidth=1.5;ctx.strokeStyle=`rgba(255,155,196,${.5*alpha})`;
+    ctx.globalAlpha=alpha*heartReveal;
+    ctx.lineWidth=1.5;ctx.strokeStyle=`rgba(255,155,196,${.5})`;
     ctx.shadowColor="#ff438d";ctx.shadowBlur=20;ctx.stroke();ctx.restore();
 
     // The bold centre message appears only after the opening phrase has fallen away.
@@ -227,9 +234,12 @@
       ctx.restore();
     }
 
-    const centreDelay=2.15; // 1 second after the opening phrase finishes.
+    // The falling phrase seeds the heart: multilingual rows are revealed
+    // from the top down while the opening words fade away.
+    const heartBuild=smooth((elapsed-.62)/1.85);
+    const centreDelay=2.15; // one second after the opening phrase has finished.
     const centreReveal=smooth((elapsed-centreDelay)/.55);
-    drawHeart(cx,cy,scale*beat,elapsed,fadeIn*fadeOut,centreReveal*fadeOut);
+    drawHeart(cx,cy,scale*beat,elapsed,fadeIn*fadeOut,centreReveal*fadeOut,heartBuild);
     drawCodePanel(fadeIn);
     if(!reduceMotion)requestAnimationFrame(render);
   }
