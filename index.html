@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#050307">
+<title>A little heart, written in every language</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { width:100%; height:100%; margin:0; overflow:hidden; background:#050307; }
+  body { font-family: Georgia, "Times New Roman", serif; }
+  canvas { display:block; width:100%; height:100%; }
+  .top-copy {
+    position:fixed; z-index:2; top:3.8%; left:0; width:100%;
+    text-align:center; pointer-events:none; color:#ffd9e8;
+    text-shadow:0 0 9px #ff4c91, 0 0 22px #d51d69;
+  }
+  .top-copy .eyebrow { font:700 9px/1.4 Arial,sans-serif; letter-spacing:4px; opacity:.8; }
+  .top-copy .heading { margin-top:6px; font-size:clamp(13px,2.2vw,22px); }
+  .signature {
+    position:fixed; z-index:3; right:5%; top:38%; color:#ffe5ef;
+    font:600 10px Arial,sans-serif; letter-spacing:.5px;
+    text-shadow:0 0 8px #ff4c91; pointer-events:none;
+  }
+  .signature .ig { font-size:19px; display:block; text-align:center; margin-bottom:4px; }
+  .hint {
+    position:fixed; z-index:2; bottom:1.2%; left:0; width:100%;
+    text-align:center; color:#8d7887; font:9px Arial,sans-serif; letter-spacing:1.8px;
+    pointer-events:none;
+  }
+  @media (max-height:650px) {
+    .top-copy{top:2%}.signature{top:35%}
+  }
+</style>
+</head>
+<body>
+<canvas id="scene" aria-label="An animated heart made from the words I love you in many languages"></canvas>
+<div class="top-copy">
+  <div class="eyebrow">A LITTLE SOMETHING, MADE WITH LOVE</div>
+  <div class="heading">I made this little universe just for you</div>
+</div>
+<div class="signature"><span class="ig">◎</span>@YOUR_NAME</div>
+<div class="hint">MADE WITH LOVE · FOR YOU</div>
+<script>
+(() => {
+  "use strict";
+  const canvas = document.getElementById("scene");
+  const ctx = canvas.getContext("2d", { alpha:false });
+  const phrases = [
+    "I love you", "Je t’aime", "Te amo", "Ich liebe dich", "Ti amo",
+    "愛してる", "我爱你", "Я тебя люблю", "사랑해", "Eu te amo",
+    "أحبك", "Ik hou van jou", "Mahal kita", "Σ’ αγαπώ", "Kocham cię",
+    "Seni seviyorum", "Nakupenda", "Jeg elsker deg", "ฉันรักคุณ",
+    "אני אוהב אותך", "Te quiero", "Volim te", "Szeretlek", "T’estimo",
+    "Amo-te", "Minä rakastan sinua", "愛しています", "Miluji tě",
+    "Aš tave myliu", "Main tumse pyar karta hoon", "Ya tebya lyublyu"
+  ];
+
+  let W=0,H=0,DPR=1, start=performance.now(), last=0;
+  let rain=[];
+  const reduceMotion=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  function resize(){
+    W=window.innerWidth; H=window.innerHeight;
+    DPR=Math.min(window.devicePixelRatio||1,2.5);
+    canvas.width=Math.round(W*DPR); canvas.height=Math.round(H*DPR);
+    ctx.setTransform(DPR,0,0,DPR,0,0);
+    makeRain();
+  }
+  function makeRain(){
+    rain=[];
+    const step=Math.max(18,Math.min(30,W/34));
+    for(let x=0;x<W+step;x+=step){
+      rain.push({x, y:Math.random()*H, speed:18+Math.random()*55,
+        len:4+Math.floor(Math.random()*9), alpha:.12+Math.random()*.25,
+        chars:Array.from({length:12},()=>String.fromCharCode(0x30A0+Math.floor(Math.random()*95)))});
+    }
+  }
+  window.addEventListener("resize",resize,{passive:true});
+  resize();
+
+  // Classic implicit heart equation. Coordinates are normalized to a unit square.
+  function insideHeart(x,y){
+    const a=x*x+y*y-1;
+    return a*a*a-x*x*y*y*y <= 0;
+  }
+  function heartPath(cx,cy,scale){
+    ctx.beginPath();
+    for(let i=0;i<=260;i++){
+      const t=i/260*Math.PI*2;
+      const x=16*Math.pow(Math.sin(t),3)/17;
+      const y=(13*Math.cos(t)-5*Math.cos(2*t)-2*Math.cos(3*t)-Math.cos(4*t))/17;
+      const px=cx+x*scale, py=cy-y*scale;
+      if(i===0)ctx.moveTo(px,py);else ctx.lineTo(px,py);
+    }
+    ctx.closePath();
+  }
+
+  function drawRain(dt,fade=1){
+    ctx.save();
+    ctx.font="10px monospace";
+    for(const col of rain){
+      col.y += col.speed*dt;
+      if(col.y>H+140){col.y=-100;col.x=Math.random()*W;}
+      for(let i=0;i<col.len;i++){
+        const yy=col.y-i*15;
+        if(yy<-10||yy>H+10)continue;
+        ctx.globalAlpha=(i===0?.65:col.alpha*(1-i/col.len)) * fade;
+        ctx.fillStyle=i===0?"#ff9ac2":"#9e285c";
+        ctx.fillText(col.chars[i%col.chars.length],col.x,yy);
+      }
+    }
+    ctx.restore();
+  }
+
+  function drawHeart(cx,cy,scale,time,alpha){
+    // Each row is made of crisp text, clipped to the mathematical heart silhouette.
+    ctx.save();
+    heartPath(cx,cy,scale);ctx.clip();
+    const rowGap=Math.max(10,scale*.064);
+    const fontSize=Math.max(8,Math.min(13,scale*.058));
+    ctx.font=`600 ${fontSize}px Georgia, serif`;
+    ctx.textAlign="center";ctx.textBaseline="middle";
+    const top=cy-scale*.82,bottom=cy+scale*.82;
+    let row=0;
+    for(let y=top;y<=bottom;y+=rowGap){
+      const shift=Math.sin(time*.55+row*.8)*7;
+      // Dense, repeated multilingual phrases create the striped text texture.
+      for(let x=cx-scale*1.04+shift;x<=cx+scale*1.04;x+=scale*.37){
+        const phrase=phrases[(row*3+Math.floor((x+scale)/Math.max(1,scale*.37)))%phrases.length];
+        const bright=((row+Math.floor(x/30))%5===0);
+        ctx.globalAlpha=alpha*(bright?.95:.66);
+        ctx.fillStyle=bright?"#ffd0e3":"#ff6da7";
+        ctx.shadowColor=bright?"#ff75ae":"#d61d68";
+        ctx.shadowBlur=bright?9:4;
+        ctx.fillText(phrase,x+shift*.15,y);
+      }
+      row++;
+    }
+    ctx.restore();
+
+    // A subtle illuminated heart outline.
+    ctx.save();heartPath(cx,cy,scale);
+    ctx.lineWidth=1.5;ctx.strokeStyle=`rgba(255,155,196,${.5*alpha})`;
+    ctx.shadowColor="#ff438d";ctx.shadowBlur=20;ctx.stroke();ctx.restore();
+
+    // Centre message: bold, clean, legible and luminous.
+    ctx.save();
+    ctx.textAlign="center";ctx.textBaseline="middle";
+    ctx.shadowColor="#ff5c9e";ctx.shadowBlur=22;
+    ctx.fillStyle="#fff0f6";
+    const big=Math.max(27,Math.min(54,scale*.235));
+    ctx.font=`700 ${big}px Georgia, serif`;
+    ctx.fillText("I love",cx,cy-scale*.005);
+    ctx.fillText("you",cx,cy+big*.93);
+    ctx.restore();
+
+    // A few scattered small hearts around the central message.
+    ctx.save();ctx.textAlign="center";ctx.font=`${Math.max(12,scale*.08)}px Georgia`;
+    ctx.fillStyle="#ffc1d8";ctx.shadowColor="#ff438d";ctx.shadowBlur=12;
+    ctx.fillText("♥",cx-scale*.48,cy+scale*.20);
+    ctx.fillText("♥",cx+scale*.48,cy+scale*.20);
+    ctx.restore();
+  }
+
+  const codeLines=[
+    "const love = { language: 'every', feeling: 'forever' };",
+    "function makeHeart(words) {",
+    "  return words.map((word, i) => {",
+    "    const glow = Math.sin(i * 0.04) * 0.5 + 0.5;",
+    "    return drawText(word, palette.pink, glow);",
+    "  });",
+    "}",
+    "",
+    "const promise = 'I will choose you, every day.';",
+    "render(heart(love, promise));"
+  ];
+  function drawCodePanel(alpha){
+    const panelH=Math.max(94,Math.min(150,H*.20));
+    const y=H-panelH;
+    ctx.save();
+    const grad=ctx.createLinearGradient(0,y,0,H);
+    grad.addColorStop(0,"rgba(8,4,12,0.72)");grad.addColorStop(1,"rgba(3,2,5,0.96)");
+    ctx.fillStyle=grad;ctx.fillRect(0,y,W,panelH);
+    ctx.strokeStyle="rgba(255,85,145,.22)";ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();
+    const size=Math.max(8,Math.min(11,W/58));
+    ctx.font=`${size}px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`;
+    const lineH=size*1.55, visible=Math.floor((panelH-16)/lineH);
+    const offset=Math.floor((performance.now()/2200)%codeLines.length);
+    for(let i=0;i<visible;i++){
+      const lineIndex=(offset+i)%codeLines.length;
+      const yy=y+14+i*lineH;
+      ctx.fillStyle="rgba(255,93,151,.42)";ctx.fillText(String(lineIndex+1).padStart(3,"0"),12,yy);
+      ctx.fillStyle=lineIndex===4?"#ff8eb8":"rgba(225,193,211,.68)";
+      ctx.fillText(codeLines[lineIndex],42,yy,Math.max(80,W-55));
+    }
+    ctx.restore();
+  }
+
+  function render(now){
+    const dt=Math.min(.05,(now-last)/1000||.016);last=now;
+    const elapsed=(now-start)/1000;
+    ctx.fillStyle="#050307";ctx.fillRect(0,0,W,H);
+    // Matrix-like falling characters behind the heart.
+    drawRain(reduceMotion?0:dt,1);
+
+    // Keep the heart clear of the title and the code strip on short screens.
+    const topSafe=H*.19, bottomSafe=H*.79;
+    const cx=W*.5, cy=(topSafe+bottomSafe)*.5;
+    const scale=Math.min(W*.39,(bottomSafe-topSafe)*.58,250);
+    // Heart gently breathes; the shape stays crisp at every device pixel ratio.
+    const beat=reduceMotion?1:1+.012*Math.sin(elapsed*2.4);
+    const fadeIn=Math.min(1,elapsed/1.2);
+    const fadeOut=elapsed>23?Math.max(0,1-(elapsed-23)/4.5):1;
+    drawHeart(cx,cy,scale*beat,elapsed,fadeIn*fadeOut);
+    drawCodePanel(fadeIn);
+    if(!reduceMotion)requestAnimationFrame(render);
+  }
+  render(performance.now());
+})();
+</script>
+</body>
+</html>
