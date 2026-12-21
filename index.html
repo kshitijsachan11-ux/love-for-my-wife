@@ -201,19 +201,21 @@
     ctx.restore();
   }
 
+  function smooth(value){ value=Math.max(0,Math.min(1,value)); return value*value*(3-2*value); }
+
   function render(now){
     const dt=Math.min(.05,(now-last)/1000||.016);last=now;
     const elapsed=(now-start)/1000;
     ctx.fillStyle="#050307";ctx.fillRect(0,0,W,H);
     // Matrix-like falling characters behind the heart.
-    drawRain(reduceMotion?0:dt,1);
+    drawRain(dt,1);
 
     // Keep the heart clear of the title and the code strip on short screens.
     const topSafe=H*.19, bottomSafe=H*.79;
     const cx=W*.5, cy=(topSafe+bottomSafe)*.5;
     const scale=Math.min(W*.39,(bottomSafe-topSafe)*.58,250);
     // Heart gently breathes; the shape stays crisp at every device pixel ratio.
-    const beat=reduceMotion?1:1+.012*Math.sin(elapsed*2.4);
+    const beat=1+.012*Math.sin(elapsed*2.4);
     const fadeIn=Math.min(1,elapsed/1.2);
     const fadeOut=elapsed>23?Math.max(0,1-(elapsed-23)/4.5):1;
 
@@ -241,7 +243,7 @@
     const centreReveal=smooth((elapsed-centreDelay)/.55);
     drawHeart(cx,cy,scale*beat,elapsed,fadeIn*fadeOut,centreReveal*fadeOut,heartBuild);
     drawCodePanel(fadeIn);
-    if(!reduceMotion)requestAnimationFrame(render);
+    requestAnimationFrame(render);
   }
   render(performance.now());
 })();
