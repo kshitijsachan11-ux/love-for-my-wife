@@ -26,6 +26,29 @@
   @media (max-height:650px) {
     .top-copy{top:2%}
   }
+
+  #unlock {
+    position:fixed; inset:0; z-index:10; display:flex; align-items:center; justify-content:center;
+    padding:28px; background:
+      radial-gradient(ellipse at 50% 42%, rgba(120,20,66,.30), transparent 55%),
+      linear-gradient(160deg,#130711 0%,#08030b 55%,#030207 100%);
+    color:#ffe8f1; text-align:center;
+    transition:opacity .9s ease, visibility .9s ease;
+  }
+  #unlock.hidden { opacity:0; visibility:hidden; pointer-events:none; }
+  .unlock-card { width:min(440px,100%); padding:34px 24px 30px; border:1px solid rgba(255,142,186,.35);
+    border-radius:28px; background:rgba(26,8,20,.66); box-shadow:0 0 45px rgba(255,54,129,.16), inset 0 0 30px rgba(255,120,170,.04); }
+  .unlock-heart { font-size:54px; line-height:1.2; color:#ff82b5; text-shadow:0 0 18px #ff398b,0 0 40px #c51b65; animation:heartBeat 1.5s ease-in-out infinite; }
+  .unlock-kicker { margin:12px 0 10px; font:700 9px Arial,sans-serif; letter-spacing:4px; color:#eaa9c4; }
+  .unlock-title { margin:0; font-size:clamp(28px,8vw,42px); font-weight:normal; line-height:1.15; text-shadow:0 0 16px rgba(255,91,151,.55); }
+  .unlock-copy { margin:16px auto 24px; max-width:290px; color:#d6b5c5; font-size:14px; line-height:1.7; }
+  #unlockButton { border:1px solid rgba(255,206,225,.65); border-radius:999px; padding:15px 25px; color:#fff5fa;
+    background:linear-gradient(135deg,#c51d68,#ef5795); box-shadow:0 0 22px rgba(239,62,133,.4);
+    font:700 12px Arial,sans-serif; letter-spacing:1.5px; cursor:pointer; }
+  #unlockButton:active { transform:scale(.97); }
+  .unlock-foot { margin-top:18px; color:#98798b; font:9px Arial,sans-serif; letter-spacing:2px; }
+  @keyframes heartBeat {0%,100%{transform:scale(1)} 15%{transform:scale(1.09)} 30%{transform:scale(1)} 45%{transform:scale(1.06)}}
+
 </style>
 </head>
 <body>
@@ -35,6 +58,19 @@
   <div class="heading">I made this little universe just for you</div>
 </div>
 <div class="hint">MADE WITH LOVE · FOR YOU</div>
+
+<div id="unlock">
+  <div class="unlock-card">
+    <div class="unlock-heart">♥</div>
+    <div class="unlock-kicker">A LITTLE SURPRISE FOR YOU</div>
+    <h1 class="unlock-title">Unlock my love<br>for you</h1>
+    <p class="unlock-copy">A tiny universe, a thousand words, and one song — all made just for you.</p>
+    <button id="unlockButton" type="button">TAP TO UNLOCK MY LOVE ♥</button>
+    <div class="unlock-foot">MADE WITH ALL MY HEART</div>
+  </div>
+</div>
+<audio id="loveSong" src="Tere-bina-jeena-saza.mp3" preload="auto" loop></audio>
+
 <script>
 (() => {
   "use strict";
@@ -50,7 +86,7 @@
     "Aš tave myliu", "Main tumse pyar karta hoon", "Ya tebya lyublyu"
   ];
 
-  let W=0,H=0,DPR=1, start=performance.now(), last=0;
+  let W=0,H=0,DPR=1, start=0, last=0;
   let rain=[];
   const reduceMotion=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -113,9 +149,9 @@
     // Reveal the heart from top to bottom, as if the falling phrase is
     // turning into the multilingual text that makes up the heart.
     heartPath(cx,cy,scale);ctx.clip();
-    const revealTop=cy-scale*.9;
+    const revealHalf=scale*1.0*heartReveal;
     ctx.beginPath();
-    ctx.rect(cx-scale*1.2,revealTop,scale*2.4,scale*1.8*heartReveal);
+    ctx.rect(cx-scale*1.2,cy-revealHalf,scale*2.4,revealHalf*2);
     ctx.clip();
     const rowGap=Math.max(10,scale*.064);
     const fontSize=Math.max(8,Math.min(13,scale*.058));
@@ -165,6 +201,37 @@
       ctx.fillText("♥",cx+scale*.48,cy+scale*.20);
       ctx.restore();
     }
+  }
+
+
+  function drawAsciiLove(cx,cy,scale,time,alpha){
+    if(alpha<=0)return;
+    ctx.save();
+    ctx.globalAlpha=alpha;
+    ctx.textAlign="center";
+    ctx.textBaseline="middle";
+    const size=Math.max(22,Math.min(42,scale*.19));
+    ctx.font=`900 ${size}px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`;
+    ctx.fillStyle="#ffeaf3";
+    ctx.shadowColor="#ff4b98";
+    ctx.shadowBlur=18;
+    const rows=["I  LOVE  YOU","############"];
+    ctx.fillText(rows[0],cx,cy-size*.12);
+    ctx.font=`700 ${Math.max(9,size*.30)}px ui-monospace, monospace`;
+    ctx.fillStyle="#ff8db8";
+    ctx.shadowBlur=10;
+    ctx.fillText(rows[1],cx,cy+size*.62);
+    // Tiny ASCII sparkles make the opening feel like a terminal-art dedication.
+    ctx.font=`${Math.max(10,size*.42)}px monospace`;
+    ctx.fillStyle="#ffc5dc";
+    const sparkle=["<3","*","/","\\","+"];
+    for(let i=0;i<9;i++){
+      const a=i/9*Math.PI*2+time*.25;
+      const r=scale*.48;
+      ctx.globalAlpha=alpha*(.45+.35*Math.sin(time*2+i));
+      ctx.fillText(sparkle[i%sparkle.length],cx+Math.cos(a)*r,cy+Math.sin(a)*r*.48);
+    }
+    ctx.restore();
   }
 
   const codeLines=[
@@ -219,33 +286,45 @@
     const fadeIn=Math.min(1,elapsed/1.2);
     const fadeOut=elapsed>23?Math.max(0,1-(elapsed-23)/4.5):1;
 
-    // Opening beat: "I love you" drops in from above, settles, then fades out.
-    // The large bold message inside the heart waits one extra second.
-    const introDuration=1.15;
-    const introProgress=Math.min(1,elapsed/introDuration);
-    const introAlpha=elapsed<introDuration ? (1-smooth(Math.max(0,(elapsed-.58)/.57))) : 0;
-    if (introAlpha>0) {
-      const introY=-H*.16 + (H*.39)*smooth(introProgress);
-      const introSize=Math.max(34,Math.min(58,W*.105));
-      ctx.save();
-      ctx.globalAlpha=introAlpha;
-      ctx.textAlign="center";ctx.textBaseline="middle";
-      ctx.font=`italic 700 ${introSize}px Georgia, serif`;
-      ctx.fillStyle="#fff0f7";ctx.shadowColor="#ff4c91";ctx.shadowBlur=25;
-      ctx.fillText("I love you",W*.5,introY);
-      ctx.restore();
-    }
+    // Opening: a large ASCII-style "I LOVE YOU" appears first.
+    // It slowly dissolves as multilingual text is revealed into a heart.
+    const asciiIn=smooth(elapsed/.65);
+    const asciiOut=smooth((elapsed-1.35)/2.0);
+    const asciiAlpha=asciiIn*(1-asciiOut);
+    drawAsciiLove(cx,cy,scale,elapsed,asciiAlpha);
 
-    // The falling phrase seeds the heart: multilingual rows are revealed
-    // from the top down while the opening words fade away.
-    const heartBuild=smooth((elapsed-.62)/1.85);
-    const centreDelay=2.15; // one second after the opening phrase has finished.
-    const centreReveal=smooth((elapsed-centreDelay)/.55);
+    // Build the heart from the centre outward/downward after the ASCII message.
+    const heartBuild=smooth((elapsed-1.25)/3.4);
+    // Let the complete heart settle, then reveal the bold centre message.
+    const centreDelay=5.0;
+    const centreReveal=smooth((elapsed-centreDelay)/.65);
     drawHeart(cx,cy,scale*beat,elapsed,fadeIn*fadeOut,centreReveal*fadeOut,heartBuild);
     drawCodePanel(fadeIn);
     requestAnimationFrame(render);
   }
-  render(performance.now());
+  // Start the visual timeline and loop the song only after the visitor taps.
+  const unlock=document.getElementById("unlock");
+  const unlockButton=document.getElementById("unlockButton");
+  const loveSong=document.getElementById("loveSong");
+  let started=false;
+  unlockButton.addEventListener("click", async () => {
+    if(started) return;
+    started=true;
+    start=performance.now();
+    last=start;
+    unlock.classList.add("hidden");
+    try {
+      loveSong.volume=0.82;
+      await loveSong.play();
+    } catch (err) {
+      // If a browser/device blocks playback, let the visitor retry with a second tap.
+      started=false;
+      unlock.classList.remove("hidden");
+      unlockButton.textContent="TAP AGAIN TO PLAY OUR SONG ♥";
+      return;
+    }
+    render(performance.now());
+  });
 })();
 </script>
 </body>
